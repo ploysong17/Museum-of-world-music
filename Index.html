@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>พิพิธภัณฑ์เครื่องดนตรีโลก</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IM+Fell+English:ital@0;1&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8cc7a;
+    --dark-wood: #2a1a0e;
+    --mid-wood: #4a2e1a;
+    --cream: #f5e6c8;
+    --parchment: #e8d5a3;
+    --ink: #1a0f05;
+    --red-colonial: #8b2020;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark-wood);
+    font-family: 'Crimson Text', serif;
+    overflow: hidden;
+    color: var(--cream);
+  }
+
+  #canvas-container {
+    position: fixed; inset: 0;
+  }
+
+  canvas { display: block; }
+
+  /* HUD - top title */
+  #museum-title {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    text-align: center;
+    padding: 10px 0 8px;
+    background: linear-gradient(180deg, rgba(26,15,5,0.95) 0%, rgba(26,15,5,0.0) 100%);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #museum-title h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(13px, 2vw, 22px);
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 0.25em;
+    text-shadow: 0 0 20px rgba(201,168,76,0.5);
+  }
+  #museum-title p {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    font-size: clamp(9px, 1.1vw, 13px);
+    color: var(--parchment);
+    opacity: 0.7;
+    letter-spacing: 0.15em;
+    margin-top: 2px;
+  }
+
+  /* Controls hint */
+  #controls-hint {
+    position: fixed;
+    bottom: 16px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(26,15,5,0.85);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: 11px;
+    color: var(--parchment);
+    opacity: 0.8;
+    pointer-events: none;
+    z-index: 10;
+    text-align: center;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  #controls-hint span { color: var(--gold); font-weight: 600; }
+
+  /* Upload Panel */
+  #upload-panel {
+    position: fixed;
+    top: 50%; right: 20px;
+    transform: translateY(-50%);
+    width: 220px;
+    background: linear-gradient(160deg, rgba(42,26,14,0.97) 0%, rgba(74,46,26,0.97) 100%);
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.7), inset 0 0 40px rgba(201,168,76,0.04);
+    z-index: 20;
+    overflow: hidden;
+    transition: transform 0.4s cubic-bezier(.4,0,.2,1), opacity 0.4s;
+  }
+  #upload-panel.collapsed {
+    transform: translateY(-50%) translateX(calc(100% + 30px));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .panel-header {
+    background: linear-gradient(90deg, var(--dark-wood), var(--mid-wood));
+    border-bottom: 1px solid var(--gold);
+    padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+  }
+  .panel-header .ornament {
+    font-size: 16px; color: var(--gold); opacity: 0.6;
+  }
+
+  .panel-body { padding: 14px; }
+
+  .upload-zone {
+    border: 1.5px dashed rgba(201,168,76,0.5);
+    border-radius: 4px;
+    padding: 16px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: rgba(201,168,76,0.03);
+  }
+  .upload-zone:hover {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.08);
+  }
+  .upload-zone .icon { font-size: 28px; margin-bottom: 6px; }
+  .upload-zone p {
+    font-size: 11px; color: var(--parchment); opacity: 0.8;
+    line-height: 1.5;
+    font-family: 'Crimson Text', serif;
+  }
+  .upload-zone p strong { color: var(--gold); display: block; font-size: 12px; margin-bottom: 3px; }
+  input[type=file] { display: none; }
+
+  .divider {
+    border: none; border-top: 1px solid rgba(201,168,76,0.2);
+    margin: 12px 0;
+  }
+
+  .slot-label {
+    font-size: 10px; color: var(--gold); letter-spacing: 0.12em;
+    text-transform: uppercase; margin-bottom: 8px;
+    font-family: 'Playfair Display', serif;
+  }
+
+  .slot-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+
+  .slot-btn {
+    background: rgba(201,168,76,0.07);
+    border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 3px;
+    padding: 7px 4px;
+    text-align: center;
+    cursor: pointer;
+    font-family: 'Crimson Text', serif;
+    font-size: 10px;
+    color: var(--parchment);
+    transition: all 0.2s;
+    position: relative;
+  }
+  .slot-btn:hover { border-color: var(--gold); background: rgba(201,168,76,0.15); color: var(--gold); }
+  .slot-btn.active { border-color: var(--gold); background: rgba(201,168,76,0.2); color: var(--gold-light); }
+  .slot-btn .slot-icon { font-size: 16px; display: block; margin-bottom: 3px; }
+
+  .preview-strip {
+    display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px;
+  }
+  .preview-thumb {
+    width: 44px; height: 44px;
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 2px;
+    object-fit: cover;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .preview-thumb:hover { border-color: var(--gold); }
+
+  #toggle-panel-btn {
+    position: fixed;
+    top: 50%; right: 0;
+    transform: translateY(-50%);
+    background: linear-gradient(180deg, var(--mid-wood), var(--dark-wood));
+    border: 1px solid var(--gold);
+    border-right: none;
+    border-radius: 6px 0 0 6px;
+    padding: 10px 7px;
+    cursor: pointer;
+    z-index: 30;
+    color: var(--gold);
+    font-size: 13px;
+    writing-mode: vertical-rl;
+    letter-spacing: 0.12em;
+    font-family: 'Crimson Text', serif;
+    transition: background 0.2s;
+  }
+  #toggle-panel-btn:hover { background: var(--mid-wood); }
+
+  /* Info placard popup */
+  #info-placard {
+    position: fixed;
+    bottom: 60px; left: 50%;
+    transform: translateX(-50%) scale(0.95);
+    background: linear-gradient(160deg, rgba(42,26,14,0.97), rgba(74,46,26,0.97));
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    padding: 14px 20px;
+    max-width: 340px; width: 90%;
+    text-align: center;
+    z-index: 20;
+    opacity: 0; pointer-events: none;
+    transition: all 0.3s;
+    box-shadow: 0 4px 30px rgba(0,0,0,0.6);
+  }
+  #info-placard.visible {
+    opacity: 1; pointer-events: auto;
+    transform: translateX(-50%) scale(1);
+  }
+  #info-placard h3 {
+    font-family: 'Playfair Display', serif;
+    color: var(--gold); font-size: 15px; margin-bottom: 6px;
+  }
+  #info-placard p {
+    font-family: 'Crimson Text', serif; font-style: italic;
+    font-size: 12.5px; color: var(--parchment); opacity: 0.85;
+    line-height: 1.6;
+  }
+  #info-placard .close-btn {
+    margin-top: 10px; display: inline-block;
+    cursor: pointer; color: var(--gold); font-size: 11px;
+    letter-spacing: 0.1em; text-decoration: none;
+    font-family: 'Playfair Display', serif;
+  }
+  #info-placard .close-btn:hover { color: var(--gold-light); }
+
+  /* Crosshair */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    pointer-events: none; z-index: 5;
+    opacity: 0.5;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute;
+    background: var(--gold);
+  }
+  #crosshair::before { width: 14px; height: 1px; top: 0; left: -7px; }
+  #crosshair::after { width: 1px; height: 14px; top: -7px; left: 0; }
+
+  /* Loading */
+  #loading {
+    position: fixed; inset: 0;
+    background: var(--dark-wood);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 100;
+    transition: opacity 0.8s;
+  }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading h2 {
+    font-family: 'Playfair Display', serif;
+    color: var(--gold); font-size: 22px;
+    letter-spacing: 0.3em; margin-bottom: 6px;
+  }
+  #loading p {
+    font-family: 'IM Fell English', serif; font-style: italic;
+    color: var(--parchment); font-size: 13px; opacity: 0.7;
+    margin-bottom: 24px;
+  }
+  .loading-bar {
+    width: 200px; height: 2px;
+    background: rgba(201,168,76,0.2); border-radius: 2px; overflow: hidden;
+  }
+  .loading-bar-fill {
+    height: 100%; background: var(--gold); width: 0%;
+    animation: loadfill 1.8s ease-out forwards;
+  }
+  @keyframes loadfill { to { width: 100%; } }
+  .ornamental { font-size: 28px; color: var(--gold); margin-bottom: 14px; opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="ornamental">♩ ♪ ♫ ♬</div>
+  <h2>MUSEUM OF WORLD MUSIC</h2>
+  <p>กำลังเปิดประตูพิพิธภัณฑ์...</p>
+  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div id="museum-title">
+  <h1>⚜ MUSEUM OF WORLD MUSICAL INSTRUMENTS ⚜</h1>
+  <p>A Grand Colonial Collection — Est. MDCCCXLII</p>
+</div>
+
+<div id="crosshair"></div>
+
+<div id="controls-hint">
+  <span>W A S D</span> เดิน &nbsp;|&nbsp; <span>Mouse</span> มอง &nbsp;|&nbsp; <span>Click</span> ล็อคเมาส์ &nbsp;|&nbsp; <span>E</span> ตรวจสอบ &nbsp;|&nbsp; <span>ESC</span> ปลดล็อค
+</div>
+
+<div id="upload-panel">
+  <div class="panel-header">
+    <h2>🖼 แขวนภาพบนผนัง</h2>
+    <span class="ornament">⚜</span>
+  </div>
+  <div class="panel-body">
+    <div class="upload-zone" id="upload-zone">
+      <div class="icon">📷</div>
+      <p><strong>อัปโหลดรูปภาพ</strong>คลิกหรือลากไฟล์มาวาง<br>JPG, PNG, WEBP</p>
+    </div>
+    <input type="file" id="file-input" accept="image/*" multiple>
+
+    <hr class="divider">
+    <div class="slot-label">เลือกตำแหน่งแขวน</div>
+    <div class="slot-grid">
+      <div class="slot-btn active" data-slot="0"><span class="slot-icon">🏛</span>ผนังเหนือ</div>
+      <div class="slot-btn" data-slot="1"><span class="slot-icon">🏛</span>ผนังใต้</div>
+      <div class="slot-btn" data-slot="2"><span class="slot-icon">🏛</span>ผนังตะวันออก</div>
+      <div class="slot-btn" data-slot="3"><span class="slot-icon">🏛</span>ผนังตะวันตก</div>
+    </div>
+
+    <hr class="divider">
+    <div class="slot-label">ภาพที่อัปโหลด</div>
+    <div class="preview-strip" id="preview-strip">
+      <p style="font-size:10px;color:rgba(232,213,163,0.4);font-style:italic">ยังไม่มีภาพ...</p>
+    </div>
+  </div>
+</div>
+
+<button id="toggle-panel-btn">🖼 แขวนภาพ</button>
+
+<div id="info-placard">
+  <h3 id="placard-title">เครื่องดนตรี</h3>
+  <p id="placard-desc">—</p>
+  <a class="close-btn" id="placard-close">[ ปิด ]</a>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── GLOBALS ─────────────────────────────────────────────────────────────────
+const W = window.innerWidth, H = window.innerHeight;
+let scene, camera, renderer, clock;
+let moveF=false,moveB=false,moveL=false,moveR=false;
+let yaw=0, pitch=0;
+let pointerLocked = false;
+let selectedSlot = 0;
+const paintingTextures = [null,null,null,null];
+const paintingMeshes = [];
+const uploadedImages = [];
+const ROOM_W=28, ROOM_H=7, ROOM_D=28;
+let instrumentMeshes = [];
+const placard = document.getElementById('info-placard');
+
+// ─── CANVAS TEXTURE HELPERS ──────────────────────────────────────────────────
+function makeCanvasTexture(w,h,drawFn){
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  drawFn(c.getContext('2d'), c);
+  const t=new THREE.CanvasTexture(c);
+  return t;
+}
+
+function woodTexture(w=512,h=512,dark=false){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    const base = dark ? '#1a0d06' : '#3d2010';
+    const grain1 = dark ? '#150a04' : '#5a3218';
+    ctx.fillStyle=base; ctx.fillRect(0,0,w,h);
+    for(let i=0;i<80;i++){
+      ctx.strokeStyle=`rgba(${dark?'10,5,2':'80,45,20'},${0.15+Math.random()*0.3})`;
+      ctx.lineWidth=Math.random()*3+0.5;
+      ctx.beginPath();
+      const y0=Math.random()*h*1.5-h*0.25;
+      ctx.moveTo(0, y0);
+      for(let x=0;x<w;x+=40){
+        ctx.quadraticCurveTo(x+20, y0+(Math.random()-0.5)*12, x+40, y0+(Math.random()-0.5)*6);
+      }
+      ctx.stroke();
+    }
+    // Subtle sheen
+    const g=ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,`rgba(255,200,100,0.04)`);
+    g.addColorStop(0.5,`rgba(255,200,100,0.0)`);
+    g.addColorStop(1,`rgba(0,0,0,0.12)`);
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  });
+}
+
+function marbleTexture(w=512,h=512){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    ctx.fillStyle='#e8dcc8'; ctx.fillRect(0,0,w,h);
+    for(let i=0;i<30;i++){
+      ctx.strokeStyle=`rgba(160,140,110,${0.1+Math.random()*0.25})`;
+      ctx.lineWidth=Math.random()*2+0.3;
+      ctx.beginPath();
+      ctx.moveTo(Math.random()*w,0);
+      let cx=Math.random()*w, cy=Math.random()*h;
+      ctx.quadraticCurveTo(cx,cy,Math.random()*w,h);
+      ctx.stroke();
+    }
+    const g=ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'rgba(255,255,255,0.12)');
+    g.addColorStop(1,'rgba(0,0,0,0.08)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  });
+}
+
+function ceilingTexture(w=512,h=512){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    ctx.fillStyle='#f0e6d0'; ctx.fillRect(0,0,w,h);
+    // Coffered pattern
+    ctx.strokeStyle='rgba(160,130,80,0.35)'; ctx.lineWidth=1.5;
+    const cols=6, rows=6;
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+      const x=c*(w/cols), y=r*(h/rows), pw=w/cols, ph=h/rows;
+      ctx.strokeRect(x+4,y+4,pw-8,ph-8);
+      ctx.strokeRect(x+10,y+10,pw-20,ph-20);
+    }
+    // Floral center
+    ctx.fillStyle='rgba(160,130,80,0.15)';
+    ctx.beginPath(); ctx.arc(w/2,h/2,22,0,Math.PI*2); ctx.fill();
+  });
+}
+
+function placardTexture(title,desc,w=512,h=320){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    // Background parchment
+    const bg=ctx.createLinearGradient(0,0,w,h);
+    bg.addColorStop(0,'#f5e8cc'); bg.addColorStop(1,'#e8d4a0');
+    ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+    // Border
+    ctx.strokeStyle='#8a6020'; ctx.lineWidth=4;
+    ctx.strokeRect(8,8,w-16,h-16);
+    ctx.strokeStyle='rgba(138,96,32,0.4)'; ctx.lineWidth=1.5;
+    ctx.strokeRect(14,14,w-28,h-28);
+    // Title
+    ctx.fillStyle='#3a1a05';
+    ctx.font=`bold 32px Georgia, serif`;
+    ctx.textAlign='center';
+    ctx.fillText(title,w/2,58);
+    // Divider
+    ctx.strokeStyle='rgba(138,96,32,0.5)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(w*0.2,72); ctx.lineTo(w*0.8,72); ctx.stroke();
+    // Desc
+    ctx.font=`italic 20px Georgia, serif`;
+    ctx.fillStyle='#4a2c0a';
+    const lines = desc.match(/.{1,36}/g)||[desc];
+    lines.forEach((l,i) => ctx.fillText(l.trim(),w/2,104+i*26));
+    // Collection note
+    ctx.font=`16px Georgia, serif`;
+    ctx.fillStyle='rgba(80,50,15,0.6)';
+    ctx.fillText('Collection · MDCCCXLII',w/2,h-22);
+  });
+}
+
+function goldTexture(w=64,h=64){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    const g=ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'#d4a830'); g.addColorStop(0.4,'#f0cc60');
+    g.addColorStop(0.6,'#c9a030'); g.addColorStop(1,'#a07820');
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  });
+}
+
+function wallpaperTexture(w=512,h=512){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    ctx.fillStyle='#2a1a0e'; ctx.fillRect(0,0,w,h);
+    // Damask-like pattern
+    ctx.strokeStyle='rgba(120,80,30,0.3)'; ctx.lineWidth=0.8;
+    const step=64;
+    for(let x=0;x<w;x+=step) for(let y=0;y<h;y+=step){
+      ctx.save(); ctx.translate(x+step/2,y+step/2);
+      // Diamond
+      ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(14,0); ctx.lineTo(0,22); ctx.lineTo(-14,0); ctx.closePath(); ctx.stroke();
+      // Inner motif
+      ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+    const g=ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,'rgba(201,168,76,0.03)'); g.addColorStop(1,'rgba(0,0,0,0.1)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  });
+}
+
+function floorTexture(){
+  return makeCanvasTexture(512,512,(ctx)=>{
+    ctx.fillStyle='#2a1505'; ctx.fillRect(0,0,512,512);
+    const colors=['#3a1e08','#2e1606','#3d2208','#251303'];
+    const tileW=64,tileH=32;
+    for(let row=0;row<20;row++) for(let col=0;col<16;col++){
+      const x=(col+(row%2)*0.5)*tileW, y=row*tileH;
+      ctx.fillStyle=colors[Math.floor(Math.random()*colors.length)];
+      ctx.fillRect(x,y,tileW-1,tileH-1);
+      // grain
+      for(let g=0;g<4;g++){
+        ctx.strokeStyle='rgba(0,0,0,0.12)'; ctx.lineWidth=0.5;
+        ctx.beginPath(); ctx.moveTo(x,y+g*8+Math.random()*4);
+        ctx.lineTo(x+tileW-1,y+g*8+Math.random()*4); ctx.stroke();
+      }
+    }
+  });
+}
+
+function framePaintingTexture(w=512,h=384,userImg=null){
+  return makeCanvasTexture(w,h,(ctx)=>{
+    if(userImg){
+      ctx.drawImage(userImg,0,0,w,h);
+    } else {
+      // Colonial-style placeholder painting
+      const g=ctx.createLinearGradient(0,0,0,h);
+      g.addColorStop(0,'#b8905a'); g.addColorStop(1,'#7a4e2a');
+      ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='rgba(0,0,0,0.15)';
+      ctx.fillRect(0,0,w,h);
+      // Silhouette of instrument
+      ctx.strokeStyle='rgba(201,168,76,0.4)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.ellipse(w/2,h/2,60,90,0,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w/2,h/2-90); ctx.lineTo(w/2,h/2-130); ctx.stroke();
+      // Text
+      ctx.fillStyle='rgba(245,230,200,0.6)';
+      ctx.font='italic 18px Georgia';
+      ctx.textAlign='center';
+      ctx.fillText('[ แขวนภาพของคุณที่นี่ ]',w/2,h-30);
+    }
+    // Vignette
+    const vig=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.25,w/2,h/2,Math.max(w,h)*0.7);
+    vig.addColorStop(0,'rgba(0,0,0,0)'); vig.addColorStop(1,'rgba(0,0,0,0.35)');
+    ctx.fillStyle=vig; ctx.fillRect(0,0,w,h);
+  });
+}
+
+// ─── SCENE SETUP ─────────────────────────────────────────────────────────────
+function initScene(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0604);
+  scene.fog = new THREE.FogExp2(0x0f0804, 0.025);
+
+  camera = new THREE.PerspectiveCamera(70, W/H, 0.1, 200);
+  camera.position.set(0, 1.7, 6);
+
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(W,H);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9;
+  document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+  clock = new THREE.Clock();
+}
+
+// ─── ROOM GEOMETRY ───────────────────────────────────────────────────────────
+function buildRoom(){
+  const rw=ROOM_W, rh=ROOM_H, rd=ROOM_D;
+
+  // Floor
+  const floorGeo = new THREE.PlaneGeometry(rw,rd,1,1);
+  const floorMat = new THREE.MeshLambertMaterial({ map: floorTexture() });
+  floorMat.map.wrapS = floorMat.map.wrapT = THREE.RepeatWrapping;
+  floorMat.map.repeat.set(4,4);
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Ceiling
+  const ceilGeo = new THREE.PlaneGeometry(rw,rd);
+  const ceilMat = new THREE.MeshLambertMaterial({ map: ceilingTexture() });
+  ceilMat.map.wrapS = ceilMat.map.wrapT = THREE.RepeatWrapping;
+  ceilMat.map.repeat.set(3,3);
+  const ceil = new THREE.Mesh(ceilGeo, ceilMat);
+  ceil.rotation.x = Math.PI/2;
+  ceil.position.y = rh;
+  scene.add(ceil);
+
+  // Walls
+  const wallTex = wallpaperTexture();
+  wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
+  wallTex.repeat.set(3,1);
+  const wallMat = new THREE.MeshLambertMaterial({ map: wallTex });
+
+  // Back wall (north)
+  const wallN = new THREE.Mesh(new THREE.PlaneGeometry(rw,rh), wallMat);
+  wallN.position.set(0,rh/2,-rd/2);
+  scene.add(wallN);
+
+  // Front wall (south)
+  const wallS = new THREE.Mesh(new THREE.PlaneGeometry(rw,rh), wallMat.clone());
+  wallS.position.set(0,rh/2,rd/2);
+  wallS.rotation.y = Math.PI;
+  scene.add(wallS);
+
+  // Left wall (west)
+  const wallW = new THREE.Mesh(new THREE.PlaneGeometry(rd,rh), wallMat.clone());
+  wallW.position.set(-rw/2,rh/2,0);
+  wallW.rotation.y = Math.PI/2;
+  scene.add(wallW);
+
+  // Right wall (east)
+  const wallE = new THREE.Mesh(new THREE.PlaneGeometry(rd,rh), wallMat.clone());
+  wallE.position.set(rw/2,rh/2,0);
+  wallE.rotation.y = -Math.PI/2;
+  scene.add(wallE);
+
+  // Wainscoting / base panels
+  buildWainscoting();
+
+  // Crown molding
+  buildMolding(rw, rh, rd);
+
+  // Pillars
+  buildPillars(rw, rh, rd);
+}
+
+function buildWainscoting(){
+  const panelH=1.1, rw=ROOM_W, rh=ROOM_H, rd=ROOM_D;
+  const woodMat = new THREE.MeshLambertMaterial({ map: woodTexture(512,128,true) });
+  const positions = [
+    {w:rw, x:0, z:-rd/2+0.01, ry:0},
+    {w:rw, x:0, z:rd/2-0.01, ry:Math.PI},
+    {w:rd, x:-rw/2+0.01, z:0, ry:Math.PI/2},
+    {w:rd, x:rw/2-0.01, z:0, ry:-Math.PI/2},
+  ];
+  positions.forEach(p=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(p.w, panelH), woodMat.clone());
+    m.position.set(p.x, panelH/2, p.z);
+    m.rotation.y=p.ry; scene.add(m);
+  });
+}
+
+function buildMolding(rw,rh,rd){
+  const goldMat = new THREE.MeshLambertMaterial({ map: goldTexture() });
+  const moldH=0.12;
+  const moldPositions = [
+    // Top molding
+    {len:rw, x:0, y:rh-moldH/2, z:-rd/2+0.02, ry:0},
+    {len:rw, x:0, y:rh-moldH/2, z:rd/2-0.02, ry:Math.PI},
+    {len:rd, x:-rw/2+0.02, y:rh-moldH/2, z:0, ry:Math.PI/2},
+    {len:rd, x:rw/2-0.02, y:rh-moldH/2, z:0, ry:-Math.PI/2},
+    // Floor molding
+    {len:rw, x:0, y:moldH/2, z:-rd/2+0.02, ry:0},
+    {len:rw, x:0, y:moldH/2, z:rd/2-0.02, ry:Math.PI},
+    {len:rd, x:-rw/2+0.02, y:moldH/2, z:0, ry:Math.PI/2},
+    {len:rd, x:rw/2-0.02, y:moldH/2, z:0, ry:-Math.PI/2},
+  ];
+  moldPositions.forEach(p=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(p.len,moldH), goldMat.clone());
+    m.position.set(p.x,p.y,p.z); m.rotation.y=p.ry; scene.add(m);
+  });
+}
+
+function buildPillars(rw,rh,rd){
+  const woodMat = new THREE.MeshLambertMaterial({ map: woodTexture(128,512) });
+  const goldMat = new THREE.MeshLambertMaterial({ map: goldTexture() });
+  const pillarPositions = [
+    [-rw/2+1.2, 0, -rd/2+1.2],[-rw/2+1.2, 0, rd/2-1.2],
+    [rw/2-1.2, 0, -rd/2+1.2],[rw/2-1.2, 0, rd/2-1.2],
+    [-rw/2+1.2, 0, 0],[rw/2-1.2, 0, 0],
+    [0, 0, -rd/2+1.2],[0, 0, rd/2-1.2],
+  ];
+  pillarPositions.forEach(([x,y,z])=>{
+    // Shaft
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22,0.25,rh-0.3,12),
+      woodMat.clone()
+    );
+    shaft.position.set(x, rh/2, z);
+    shaft.castShadow=true;
+    scene.add(shaft);
+    // Capital (top)
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.22,0.22,12), goldMat.clone());
+    cap.position.set(x, rh-0.14, z);
+    scene.add(cap);
+    // Base
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.35,0.18,12), goldMat.clone());
+    base.position.set(x, 0.09, z);
+    scene.add(base);
+  });
+}
+
+// ─── PAINTINGS / FRAMES ──────────────────────────────────────────────────────
+const paintingSlotDefs = [
+  // north wall
+  { pos: [0, 3.8, -ROOM_D/2+0.12], rot: [0,0,0] },
+  // south wall
+  { pos: [0, 3.8, ROOM_D/2-0.12], rot: [0,Math.PI,0] },
+  // east wall
+  { pos: [ROOM_W/2-0.12, 3.8, 0], rot: [0,-Math.PI/2,0] },
+  // west wall
+  { pos: [-ROOM_W/2+0.12, 3.8, 0], rot: [0,Math.PI/2,0] },
+];
+
+function buildPaintings(){
+  const goldMat = new THREE.MeshLambertMaterial({ map: goldTexture(), side:THREE.FrontSide });
+  paintingSlotDefs.forEach((def,i)=>{
+    const pw=3.6, ph=2.7;
+    // Outer frame
+    const frameGeo = new THREE.BoxGeometry(pw+0.28, ph+0.28, 0.12);
+    const frame = new THREE.Mesh(frameGeo, goldMat.clone());
+    frame.position.set(...def.pos); frame.rotation.set(...def.rot);
+    scene.add(frame);
+
+    // Canvas
+    const canvasGeo = new THREE.PlaneGeometry(pw, ph);
+    const canvasMat = new THREE.MeshLambertMaterial({ map: framePaintingTexture(), side:THREE.FrontSide });
+    const canvas = new THREE.Mesh(canvasGeo, canvasMat);
+    canvas.position.set(...def.pos);
+    canvas.rotation.set(...def.rot);
+    const offset = new THREE.Vector3(0,0,0.07);
+    offset.applyEuler(new THREE.Euler(...def.rot));
+    canvas.position.add(offset);
+    canvas.userData = { type:'painting', slot:i };
+    paintingMeshes.push(canvas);
+    scene.add(canvas);
+  });
+}
+
+// ─── INSTRUMENTS ─────────────────────────────────────────────────────────────
+const instrumentData = [
+  { name:'Grand Piano', origin:'Europe · 18th Century', desc:'The king of instruments. Crafted in Vienna, this fortepiano represents the pinnacle of European classical tradition.' },
+  { name:'Sitar', origin:'India · Mughal Era', desc:'A plucked string instrument used in Hindustani classical music. Its resonant tones evoke the ancient courts of the Mughal empire.' },
+  { name:'Koto', origin:'Japan · Nara Period', desc:'The national instrument of Japan, this thirteen-stringed zither produces ethereal tones used in imperial court music.' },
+  { name:'Djembe', origin:'West Africa · 12th Century', desc:'A rope-tuned skin-covered goblet drum played with bare hands. Central to the griot tradition of West Africa.' },
+  { name:'Erhu', origin:'China · Song Dynasty', desc:'A two-stringed bowed instrument capable of remarkable emotional expression, known as the "Chinese violin."' },
+  { name:'Oud', origin:'Middle East · Ancient', desc:'The king of Arabic music. A short-neck lute whose ancestor may be traced to ancient Mesopotamia.' },
+];
+
+function makeDisplayBase(x,z,mat){
+  const baseGeo = new THREE.CylinderGeometry(0.55,0.65,0.15,16);
+  const base = new THREE.Mesh(baseGeo, mat);
+  base.position.set(x,0.075,z);
+  base.castShadow=true;
+  scene.add(base);
+  // Column
+  const colGeo = new THREE.CylinderGeometry(0.12,0.15,0.9,12);
+  const col = new THREE.Mesh(colGeo, mat.clone());
+  col.position.set(x,0.6,z);
+  col.castShadow=true;
+  scene.add(col);
+  // Top plate
+  const topGeo = new THREE.CylinderGeometry(0.5,0.35,0.1,16);
+  const top = new THREE.Mesh(topGeo, mat.clone());
+  top.position.set(x,1.1,z);
+  top.castShadow=true;
+  scene.add(top);
+}
+
+function buildInstruments(){
+  const woodDark = new THREE.MeshLambertMaterial({ map: woodTexture(128,128,true) });
+  const woodLight = new THREE.MeshLambertMaterial({ map: woodTexture(128,128,false) });
+  const goldMat = new THREE.MeshLambertMaterial({ map: goldTexture() });
+  const mats = [woodDark, woodLight, goldMat, woodDark, woodLight, goldMat];
+
+  // Positions around the room
+  const positions = [
+    [-4, -8], [4, -8], [-4, 0], [4, 0], [-4, 8], [4, 8]
+  ];
+
+  positions.forEach(([x,z],i)=>{
+    const mat = mats[i];
+    makeDisplayBase(x,z,woodDark.clone());
+
+    // Instrument shape (abstract representation)
+    let mesh;
+    const data = instrumentData[i];
+
+    if(i===0){ // Piano - box
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.35,0.5), mat.clone());
+      mesh.position.set(x,1.43,z);
+    } else if(i===1){ // Sitar - elongated
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12), mat.clone());
+      body.position.y=0;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.06,0.8,8), mat.clone());
+      neck.position.y=0.55;
+      group.add(body,neck);
+      group.position.set(x,1.35,z);
+      group.userData={type:'instrument',index:i,data};
+      instrumentMeshes.push(group);
+      scene.add(group); return;
+    } else if(i===2){ // Koto - flat long
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(1.1,0.08,0.28), mat.clone());
+      mesh.position.set(x,1.22,z);
+    } else if(i===3){ // Djembe - goblet
+      const group = new THREE.Group();
+      const top2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.35,12), mat.clone());
+      top2.position.y=0.18;
+      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.2,0.3,12), mat.clone());
+      bot.position.y=-0.17;
+      group.add(top2,bot);
+      group.position.set(x,1.32,z);
+      group.userData={type:'instrument',index:i,data};
+      instrumentMeshes.push(group);
+      scene.add(group); return;
+    } else if(i===4){ // Erhu
+      const group = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,0.18,6), mat.clone());
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.75,8), mat.clone());
+      stick.position.y=0.46;
+      group.add(box,stick);
+      group.position.set(x,1.28,z);
+      group.userData={type:'instrument',index:i,data};
+      instrumentMeshes.push(group);
+      scene.add(group); return;
+    } else { // Oud
+      const group = new THREE.Group();
+      const body2 = new THREE.Mesh(new THREE.SphereGeometry(0.25,12,8), mat.clone());
+      body2.scale.set(1,0.65,0.55);
+      const neck2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.05,0.55,8), mat.clone());
+      neck2.position.y=0.5; neck2.rotation.z=0.1;
+      group.add(body2,neck2);
+      group.position.set(x,1.32,z);
+      group.userData={type:'instrument',index:i,data};
+      instrumentMeshes.push(group);
+      scene.add(group); return;
+    }
+
+    if(mesh){
+      mesh.castShadow=true;
+      mesh.userData={type:'instrument',index:i,data};
+      instrumentMeshes.push(mesh);
+      scene.add(mesh);
+    }
+
+    // Placard below
+    buildInstrumentPlacard(x,z,data);
+  });
+}
+
+function buildInstrumentPlacard(x,z,data){
+  const tex = placardTexture(data.name, data.origin);
+  const mat = new THREE.MeshLambertMaterial({ map:tex, side:THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.7), mat);
+  mesh.position.set(x,0.5,z+0.7);
+  mesh.rotation.x=-0.25;
+  scene.add(mesh);
+}
+
+// ─── LIGHTING ─────────────────────────────────────────────────────────────────
+function buildLighting(){
+  // Ambient
+  scene.add(new THREE.AmbientLight(0x2a1a0a, 1.2));
+
+  // Chandelier - central warm light
+  const chandelier = new THREE.PointLight(0xffd090, 2.5, 30);
+  chandelier.position.set(0, ROOM_H-0.5, 0);
+  chandelier.castShadow=true;
+  chandelier.shadow.mapSize.set(1024,1024);
+  scene.add(chandelier);
+  chandelier.userData={flicker:true};
+
+  // Chandelier visual
+  const chGeo = new THREE.SphereGeometry(0.18,12,8);
+  const chMat = new THREE.MeshBasicMaterial({ color:0xffe090 });
+  const chMesh = new THREE.Mesh(chGeo, chMat);
+  chMesh.position.copy(chandelier.position);
+  scene.add(chMesh);
+  const chRod = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.6,8), new THREE.MeshLambertMaterial({map:goldTexture()}));
+  chRod.position.set(0,ROOM_H-0.2,0); scene.add(chRod);
+
+  // Corner sconces
+  const sconce_positions = [
+    [-ROOM_W/2+1, 3, -ROOM_D/4],[-ROOM_W/2+1, 3, ROOM_D/4],
+    [ROOM_W/2-1, 3, -ROOM_D/4],[ROOM_W/2-1, 3, ROOM_D/4],
+    [0,3,-ROOM_D/2+1],[0,3,ROOM_D/2-1],
+  ];
+  sconce_positions.forEach(([sx,sy,sz])=>{
+    const s=new THREE.PointLight(0xff9050,0.8,8);
+    s.position.set(sx,sy,sz); scene.add(s);
+    // Sconce bulb
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.09,8,6),new THREE.MeshBasicMaterial({color:0xff8040}));
+    bulb.position.set(sx,sy,sz); scene.add(bulb);
+  });
+
+  // Directional for depth
+  const dir = new THREE.DirectionalLight(0xffd5a0, 0.4);
+  dir.position.set(5,10,5); scene.add(dir);
+
+  return chandelier;
+}
+
+// ─── INTERACTIVE PAINTING UPLOAD ─────────────────────────────────────────────
+document.getElementById('upload-zone').addEventListener('click',()=>document.getElementById('file-input').click());
+document.getElementById('upload-zone').addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.style.borderColor='var(--gold)';});
+document.getElementById('upload-zone').addEventListener('dragleave',e=>{e.currentTarget.style.borderColor='';});
+document.getElementById('upload-zone').addEventListener('drop',e=>{
+  e.preventDefault(); e.currentTarget.style.borderColor='';
+  handleFiles(e.dataTransfer.files);
+});
+document.getElementById('file-input').addEventListener('change',e=>handleFiles(e.target.files));
+
+function handleFiles(files){
+  Array.from(files).forEach(f=>{
+    if(!f.type.startsWith('image/')) return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const img=new Image();
+      img.onload=()=>{
+        uploadedImages.push(img);
+        applyImageToSlot(selectedSlot, img);
+        updatePreviewStrip();
+      };
+      img.src=ev.target.result;
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+function applyImageToSlot(slot, img){
+  const mesh = paintingMeshes[slot];
+  if(!mesh) return;
+  const tex = framePaintingTexture(512,384,img);
+  mesh.material.map = tex;
+  mesh.material.needsUpdate = true;
+  paintingTextures[slot] = tex;
+}
+
+document.querySelectorAll('.slot-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.slot-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedSlot = parseInt(btn.dataset.slot);
+    // If we have a pending image in buffer, apply it
+  });
+});
+
+function updatePreviewStrip(){
+  const strip = document.getElementById('preview-strip');
+  strip.innerHTML='';
+  uploadedImages.forEach((img,i)=>{
+    const c=document.createElement('canvas'); c.width=44; c.height=44;
+    c.getContext('2d').drawImage(img,0,0,44,44);
+    c.className='preview-thumb';
+    c.title=`แขวนที่ผนัง ${i}`;
+    c.addEventListener('click',()=>applyImageToSlot(selectedSlot,img));
+    strip.appendChild(c);
+  });
+}
+
+// Toggle panel
+const toggleBtn = document.getElementById('toggle-panel-btn');
+const panel = document.getElementById('upload-panel');
+let panelOpen = true;
+toggleBtn.addEventListener('click',()=>{
+  panelOpen = !panelOpen;
+  panel.classList.toggle('collapsed', !panelOpen);
+  toggleBtn.textContent = panelOpen ? '✕ ปิด' : '🖼 แขวนภาพ';
+});
+
+// ─── RAYCASTING / INTERACTION ─────────────────────────────────────────────────
+const raycaster = new THREE.Raycaster();
+const center = new THREE.Vector2(0,0);
+
+function checkInteraction(){
+  raycaster.setFromCamera(center, camera);
+  const objs = [...instrumentMeshes, ...paintingMeshes];
+  const hits = raycaster.intersectObjects(objs, true);
+  if(hits.length > 0){
+    let obj = hits[0].object;
+    // Walk up to find userData
+    while(obj && !obj.userData.type) obj = obj.parent;
+    if(obj && obj.userData.type==='instrument'){
+      showPlacard(obj.userData.data.name, obj.userData.data.desc);
+    }
+  }
+}
+
+function showPlacard(title, desc){
+  document.getElementById('placard-title').textContent = title;
+  document.getElementById('placard-desc').textContent = desc;
+  placard.classList.add('visible');
+  setTimeout(()=>placard.classList.remove('visible'), 5000);
+}
+document.getElementById('placard-close').addEventListener('click',()=>placard.classList.remove('visible'));
+
+// ─── POINTER LOCK / MOVEMENT ──────────────────────────────────────────────────
+const canvas_el = ()=> renderer.domElement;
+
+function requestLock(){
+  if(!panelOpen) canvas_el().requestPointerLock();
+  else canvas_el().requestPointerLock();
+}
+canvas_el().addEventListener('click', requestLock);
+
+document.addEventListener('pointerlockchange',()=>{
+  pointerLocked = document.pointerLockElement === canvas_el();
+});
+
+document.addEventListener('mousemove',e=>{
+  if(!pointerLocked) return;
+  yaw -= e.movementX * 0.0018;
+  pitch -= e.movementY * 0.0018;
+  pitch = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch));
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='KeyW') moveF=true;
+  if(e.code==='KeyS') moveB=true;
+  if(e.code==='KeyA') moveL=true;
+  if(e.code==='KeyD') moveR=true;
+  if(e.code==='KeyE' && pointerLocked) checkInteraction();
+  if(e.code==='KeyF') { panelOpen=!panelOpen; panel.classList.toggle('collapsed',!panelOpen); }
+});
+document.addEventListener('keyup',e=>{
+  if(e.code==='KeyW') moveF=false;
+  if(e.code==='KeyS') moveB=false;
+  if(e.code==='KeyA') moveL=false;
+  if(e.code==='KeyD') moveR=false;
+});
+
+// ─── RENDER LOOP ──────────────────────────────────────────────────────────────
+let chandelier_light;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const t = clock.elapsedTime;
+
+  // Camera rotation
+  camera.rotation.order='YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  // Movement
+  const speed = 4.5;
+  const dir = new THREE.Vector3();
+  if(moveF) dir.z -= 1;
+  if(moveB) dir.z += 1;
+  if(moveL) dir.x -= 1;
+  if(moveR) dir.x += 1;
+  dir.normalize().multiplyScalar(speed*dt);
+  dir.applyEuler(new THREE.Euler(0, yaw, 0));
+  const nextX = camera.position.x + dir.x;
+  const nextZ = camera.position.z + dir.z;
+  const margin = 1.8;
+  if(Math.abs(nextX) < ROOM_W/2-margin) camera.position.x = nextX;
+  if(Math.abs(nextZ) < ROOM_D/2-margin) camera.position.z = nextZ;
+  camera.position.y = 1.7 + Math.sin(t*2.2)*0.012; // subtle bobbing
+
+  // Chandelier flicker
+  if(chandelier_light){
+    chandelier_light.intensity = 2.5 + Math.sin(t*7.3)*0.08 + Math.sin(t*13.1)*0.04;
+  }
+
+  // Instrument gentle rotation
+  instrumentMeshes.forEach((m,i)=>{
+    m.rotation.y = Math.sin(t*0.4 + i*1.1)*0.3;
+  });
+
+  renderer.render(scene,camera);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init(){
+  initScene();
+  buildRoom();
+  buildPaintings();
+  buildInstruments();
+  chandelier_light = buildLighting();
+
+  // Hide loading
+  setTimeout(()=>{
+    document.getElementById('loading').classList.add('done');
+    animate();
+  }, 2000);
+}
+
+// Resize
+window.addEventListener('resize',()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+init();
+</script>
+</body>
+</html>
